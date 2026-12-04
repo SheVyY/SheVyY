@@ -6,6 +6,8 @@
 
 I've built enterprise cloud foundations and developer tooling through TrustSoft, and independent automation used daily by Netflixer's editors. At Glow, I define and test how the product behaves, build client automations and write all of our documentation. With the team, I designed how AI agents work on our live canvas over MCP.
 
+Day-to-day Glow engineering and documentation activity lives on my separate work account: <a href="https://github.com/sebx0777" target="_blank" rel="noopener noreferrer">@sebx0777</a>.
+
 <a href="https://www.sebastianhozak.com" target="_blank" rel="noopener noreferrer">Portfolio</a> · <a href="https://www.sebastianhozak.com/essays/the-market-inside-your-company" target="_blank" rel="noopener noreferrer">Essay: The Market Inside Your Company</a> · <a href="https://www.sebastianhozak.com/cv.pdf" target="_blank" rel="noopener noreferrer">CV</a> · <a href="https://www.sebbuild.com" target="_blank" rel="noopener noreferrer">Idea board (sebbuild.com)</a> · <a href="https://linkedin.com/in/hozaksebastian" target="_blank" rel="noopener noreferrer">LinkedIn</a> · <a href="https://x.com/sebbuild_" target="_blank" rel="noopener noreferrer">X</a> · <a href="https://www.youtube.com/@sebbuild" target="_blank" rel="noopener noreferrer">YouTube</a> · <a href="https://docs.getglow.ai/getting-started/welcome" target="_blank" rel="noopener noreferrer">Documentation I write</a> · <a href="https://docs.getglow.ai/changelog" target="_blank" rel="noopener noreferrer">Glow changelog</a>
 
 ## Selected work
@@ -19,6 +21,7 @@ I've built enterprise cloud foundations and developer tooling through TrustSoft,
 
 Unscripted demos of automations I build in Glow, published on <a href="https://www.youtube.com/@sebbuild" target="_blank" rel="noopener noreferrer">my YouTube channel</a> and <a href="https://www.youtube.com/@Human_Glow" target="_blank" rel="noopener noreferrer">Glow's YouTube channel (@Human_Glow)</a> (vote on or pin the next automation build on <a href="https://www.sebbuild.com" target="_blank" rel="noopener noreferrer">sebbuild.com</a>):
 
+- <a href="https://www.youtube.com/watch?v=D9uN6le8Pbc" target="_blank" rel="noopener noreferrer">I Drew on a Live Canvas and Claude Rebuilt the AI Automation</a> (1:41 · my channel)
 - <a href="https://www.youtube.com/watch?v=az0pumyac_U" target="_blank" rel="noopener noreferrer">Sketch, Notes &amp; Transcript to a Live AI Automation via Claude MCP</a> (4:27 · my channel)
 - <a href="https://www.youtube.com/watch?v=uFok-YKUQgY" target="_blank" rel="noopener noreferrer">Claude Turns a Raw Call Transcript into a 9-Step Automation</a> (6:56 · my channel)
 - <a href="https://www.youtube.com/watch?v=cGD7-hBLl_w" target="_blank" rel="noopener noreferrer">Google Doc Notes to Live Gmail &amp; Slack Triage via Claude MCP</a> (5:33 · my channel)
