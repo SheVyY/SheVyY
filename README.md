@@ -21,6 +21,7 @@ Day-to-day Glow engineering and documentation activity lives on my separate work
 
 Unscripted demos of automations I build in Glow, published on <a href="https://www.youtube.com/@sebbuild" target="_blank" rel="noopener noreferrer">my YouTube channel</a> and <a href="https://www.youtube.com/@Human_Glow" target="_blank" rel="noopener noreferrer">Glow's YouTube channel (@Human_Glow)</a> (vote on or pin the next automation build on <a href="https://www.sebbuild.com" target="_blank" rel="noopener noreferrer">sebbuild.com</a>):
 
+- <a href="https://www.youtube.com/watch?v=D9uN6le8Pbc" target="_blank" rel="noopener noreferrer">I Drew on a Live Canvas and Claude Rebuilt the AI Automation</a> (1:41 · my channel)
 - <a href="https://www.youtube.com/watch?v=az0pumyac_U" target="_blank" rel="noopener noreferrer">Sketch, Notes &amp; Transcript to a Live AI Automation via Claude MCP</a> (4:27 · my channel)
 - <a href="https://www.youtube.com/watch?v=uFok-YKUQgY" target="_blank" rel="noopener noreferrer">Claude Turns a Raw Call Transcript into a 9-Step Automation</a> (6:56 · my channel)
 - <a href="https://www.youtube.com/watch?v=cGD7-hBLl_w" target="_blank" rel="noopener noreferrer">Google Doc Notes to Live Gmail &amp; Slack Triage via Claude MCP</a> (5:33 · my channel)
