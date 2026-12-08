@@ -37,6 +37,8 @@ jobs:
           check https://www.sebastianhozak.com/essays/the-market-inside-your-company "Market Inside Your Company"
           check https://www.sebbuild.com/ "You vote. I build it by voice"
           check https://www.sebbuild.com/changelog "sebbuild"
+          check https://sjednickou.cz/ "Cukrovka 1. typu"
+          check https://data.sjednickou.cz/ "t1d-cz-data"
           exit $failed
 
   expiry:
@@ -49,27 +51,35 @@ jobs:
           set -u
           failed=0
           now=$(date -u +%s)
-          for domain in sebastianhozak.com sebbuild.com; do
-            expires=$(curl -sS --max-time 20 "https://rdap.verisign.com/com/v1/domain/$domain" \
+          check_rdap() {
+            local domain="$1" rdap_url="$2" expires days
+            expires=$(curl -sS --max-time 20 "$rdap_url" \
               | jq -r '.events[] | select(.eventAction == "expiration") | .eventDate')
             days=$(( ($(date -u -d "$expires" +%s) - now) / 86400 ))
-            # Both domains auto-renew; 14 days left means the renewal did not go through.
             if [ "$days" -lt 14 ]; then
               echo "::error::$domain expires in $days days ($expires). Auto-renewal has not happened; check the registrar."
               failed=1
             else
               echo "ok $domain registration: $days days left"
             fi
-
-            ends=$(echo | openssl s_client -connect "www.$domain:443" -servername "www.$domain" 2>/dev/null \
+          }
+          check_cert() {
+            local host="$1" ends cert_days
+            ends=$(echo | openssl s_client -connect "$host:443" -servername "$host" 2>/dev/null \
               | openssl x509 -noout -enddate | cut -d= -f2)
             cert_days=$(( ($(date -u -d "$ends" +%s) - now) / 86400 ))
-            # Vercel renews about 30 days ahead and switches to the new certificate before expiry.
             if [ "$cert_days" -lt 10 ]; then
-              echo "::error::www.$domain still serves a certificate that expires in $cert_days days. Check Domains in Vercel."
+              echo "::error::$host still serves a certificate that expires in $cert_days days."
               failed=1
             else
-              echo "ok www.$domain certificate: $cert_days days left"
+              echo "ok $host certificate: $cert_days days left"
             fi
-          done
+          }
+          check_rdap sebastianhozak.com "https://rdap.verisign.com/com/v1/domain/sebastianhozak.com"
+          check_rdap sebbuild.com "https://rdap.verisign.com/com/v1/domain/sebbuild.com"
+          check_rdap sjednickou.cz "https://rdap.nic.cz/domain/sjednickou.cz"
+          check_cert www.sebastianhozak.com
+          check_cert www.sebbuild.com
+          check_cert sjednickou.cz
+          check_cert data.sjednickou.cz
           exit $failed
