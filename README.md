@@ -4,7 +4,7 @@
 
 ## I design how people and AI agents build automations together.
 
-I've built enterprise cloud foundations and developer tooling through TrustSoft, and independent automation used daily by Netflixer's editors. At Glow, I define and test how the product behaves, build client automations and write all of our documentation. With the team, I designed how AI agents work on our live canvas over MCP.
+I've built enterprise cloud foundations and developer tooling through TrustSoft, and independent automation used daily by Netflixer's editors. At Glow, I helped design how people and AI agents build and test automations together on one live canvas over MCP. I work across product behavior, client automations, and all of our documentation.
 
 Day-to-day Glow engineering and documentation activity lives on my separate work account: <a href="https://github.com/sebx0777" target="_blank" rel="noopener noreferrer">@sebx0777</a>.
 
