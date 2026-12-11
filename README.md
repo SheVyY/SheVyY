@@ -6,7 +6,7 @@
 
 ### Cloud foundations and AI systems built for production.
 
-Founding employee #4 at Glow, a VC-backed AI workflow platform, co-architecting its 40-tool MCP contract, deterministic pre-canvas validation, client automations, and docs.getglow.ai. Previously built TrustSoft's AWS governance standard for Partners Bank, Eurowag, and Groupon, and independently engineered Czech T1D Open Data and Life with T1D. Outside that work, I ship daily editorial automation for Netflixer.cz and record unscripted voice-and-MCP builds on YouTube.
+Founding employee #4 at Glow, a VC-backed AI automation platform, co-architecting its 40-tool MCP contract, deterministic pre-canvas validation, client automations, and docs.getglow.ai. Previously built TrustSoft's AWS governance standard for Partners Bank, Eurowag, and Groupon, and independently engineered Czech T1D Open Data and Life with T1D. Outside that work, I ship daily editorial automation for Netflixer.cz and record unscripted voice-and-MCP builds on YouTube.
 
 | Up to 40%          | 15+                      | 40             | 118M                       |
 | :----------------- | :----------------------- | :------------- | :------------------------- |
