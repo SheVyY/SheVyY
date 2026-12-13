@@ -8,9 +8,9 @@
 
 Founding employee #4 at Glow, co-architecting its multiplayer MCP contract and pre-save validation, and writing docs.getglow.ai. Previously built enterprise AWS and GCP foundations via TrustSoft (including Groupon), and solo-engineered Life with T1D and Czech T1D Open Data. Outside that work, I ship daily editorial automation for Netflixer.cz and record unscripted voice-and-MCP builds on YouTube.
 
-| 40             | 118M                | 15+                      | 8 yrs                   |
-| :------------- | :------------------ | :----------------------- | :---------------------- |
-| Glow MCP tools | Solo open-data rows | Enterprise AWS platforms | 3 AM ops to Founding #4 |
+| 40             | 118M                | Up to 40%          | 15+                      |
+| :------------- | :------------------ | :----------------- | :----------------------- |
+| Glow MCP tools | Solo open-data rows | AWS cost reduction | Enterprise AWS platforms |
 
 ### Selected work
 
