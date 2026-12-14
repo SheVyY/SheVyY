@@ -1,85 +1,353 @@
 name: Uptime
 
-# Watches both sites from this public repo (Actions minutes are free here, unlike the private
-# site repos). A failed run emails the owner. GitHub pauses schedules after 60 days without a
+# Watches the public sites from this public repo (Actions minutes are free here).
+# A failed run emails the owner. GitHub pauses schedules after 60 days without a
 # commit to this repo; the profile sync keeps it active.
 on:
   schedule:
-    - cron: "*/30 * * * *" # pages
-    - cron: "0 7 * * *" # domain and certificate expiry, once a day so a warning is not repeated
+    - cron: "13,43 * * * *" # pages and live data freshness (off :00/:30 to avoid cron throttling)
+    - cron: "19 7 * * *" # daily cert, RDAP, security.txt, and external watchdog checks
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   pages:
-    if: github.event.schedule != '0 7 * * *'
+    if: github.event.schedule != '19 7 * * *'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
-      - name: Pages answer with the expected content
+      - name: Pages, feeds, and data endpoints answer with fresh expected content
         run: |
-          set -u
+          set -euo pipefail
           failed=0
+          now=$(date -u +%s)
+          tmp=$(mktemp)
+          trap 'rm -f "$tmp"' EXIT
+
+          fetch_http() {
+            local url="$1" code
+            : > "$tmp"
+            if code=$(curl -sS -L --connect-timeout 10 --max-time 20 --retry 2 --retry-delay 5 \
+              -A "sebbuild-uptime" -o "$tmp" -w '%{http_code}' "$url"); then
+              printf '%s\n' "$code"
+            else
+              printf '000\n'
+            fi
+          }
+
           check() {
-            local url="$1" marker="$2" body status
-            body=$(curl -sS -L --retry 2 --retry-delay 10 --max-time 20 -A "sebbuild-uptime" -w '\n%{http_code}' "$url") || body=$'\n000'
-            status="${body##*$'\n'}"
-            if [ "$status" != "200" ] || ! grep -qF -- "$marker" <<<"$body"; then
+            local url="$1" marker="$2" status
+            status=$(fetch_http "$url")
+            if [ "$status" != "200" ] || ! grep -qF -- "$marker" "$tmp"; then
               echo "::error::$url answered $status or is missing \"$marker\""
               failed=1
             else
               echo "ok $url"
             fi
           }
+
+          check_json() {
+            local url="$1" jq_expr="$2" label="$3" status
+            status=$(fetch_http "$url")
+            if [ "$status" != "200" ]; then
+              echo "::error::$url answered $status"
+              failed=1
+              return 0
+            fi
+            if ! jq -e "$jq_expr" "$tmp" >/dev/null 2>&1; then
+              echo "::error::$url returned invalid JSON or failed expected check ($label)"
+              failed=1
+            else
+              echo "ok $url ($label)"
+            fi
+          }
+
+          check_rss() {
+            local url="$1" marker="$2" status
+            status=$(fetch_http "$url")
+            if [ "$status" != "200" ]; then
+              echo "::error::$url answered $status"
+              failed=1
+              return 0
+            fi
+            if ! grep -qF -- "<?xml" "$tmp" \
+              || ! grep -qF -- "<rss" "$tmp" \
+              || ! grep -qF -- "<channel>" "$tmp" \
+              || ! grep -qF -- "<item>" "$tmp" \
+              || ! grep -qF -- "</rss>" "$tmp" \
+              || ! grep -qF -- "$marker" "$tmp"; then
+              echo "::error::$url is missing valid RSS/XML structure or marker \"$marker\""
+              failed=1
+            else
+              echo "ok $url (valid RSS/XML)"
+            fi
+          }
+
+          check_dodavky_freshness() {
+            local url="$1" max_age_days="$2" status nbsp stav_match day month year iso_date parsed_iso stav_epoch age_days
+            status=$(fetch_http "$url")
+            if [ "$status" != "200" ]; then
+              echo "::error::$url answered $status"
+              failed=1
+              return 0
+            fi
+            nbsp=$'\xc2\xa0'
+            stav_match=$(
+              LC_ALL=C sed "s/${nbsp}/ /g; s/&nbsp;/ /g; s/&#160;/ /g; s/&#[xX][aA]0;/ /g" "$tmp" \
+                | LC_ALL=C grep -oE 'Stav[[:space:]]+k[[:space:]]+[0-9]{1,2}\.[[:space:]]*[0-9]{1,2}\.[[:space:]]*[0-9]{4}' \
+                | head -n 1 || true
+            )
+            if ! [[ "$stav_match" =~ Stav[[:space:]]+k[[:space:]]+([0-9]{1,2})\.[[:space:]]*([0-9]{1,2})\.[[:space:]]*([0-9]{4}) ]]; then
+              echo "::error::$url is missing \"Stav k DD. MM. YYYY\" freshness date"
+              failed=1
+              return 0
+            fi
+            day="${BASH_REMATCH[1]}"
+            month="${BASH_REMATCH[2]}"
+            year="${BASH_REMATCH[3]}"
+            iso_date=$(printf '%04d-%02d-%02d' "$((10#$year))" "$((10#$month))" "$((10#$day))")
+            parsed_iso=$(date -u -d "$iso_date" +%Y-%m-%d 2>/dev/null) || parsed_iso=""
+            stav_epoch=$(date -u -d "$iso_date" +%s 2>/dev/null) || stav_epoch=""
+            if [ "$parsed_iso" != "$iso_date" ] || ! [[ "$stav_epoch" =~ ^[1-9][0-9]*$ ]]; then
+              echo "::error::$url has unparseable freshness date \"$stav_match\" ($iso_date)"
+              failed=1
+              return 0
+            fi
+            age_days=$(( (now - stav_epoch) / 86400 ))
+            if [ "$age_days" -gt "$max_age_days" ]; then
+              echo "::error::$url data is stale: \"$stav_match\" is $age_days days old (max $max_age_days days)"
+              failed=1
+            elif [ "$age_days" -lt -1 ]; then
+              echo "::error::$url has unexpected future freshness date \"$stav_match\" ($iso_date)"
+              failed=1
+            else
+              echo "ok $url ($stav_match, $age_days days old)"
+            fi
+          }
+
           check https://www.sebastianhozak.com/ "Sebastian Hozak"
           check https://www.sebastianhozak.com/essays/the-market-inside-your-company "Market Inside Your Company"
           check https://www.sebbuild.com/ "You vote. I build it by voice"
           check https://www.sebbuild.com/changelog "sebbuild"
           check https://sjednickou.cz/ "Cukrovka 1. typu"
+          check_dodavky_freshness https://sjednickou.cz/dodavky 7
+          check_rss https://sjednickou.cz/uhrady/feed.xml "VZP"
           check https://data.sjednickou.cz/ "t1d-cz-data"
-          exit $failed
+          check https://data.sjednickou.cz/docs/ "Otevřená data o diabetu 1. typu"
+          check https://data.sjednickou.cz/docs/pomucky.html "Pomůcky VZP"
+          check_json https://data.sjednickou.cz/data/datapackage.json \
+            '.name == "t1d-cz-data" and (.resources | type == "array" and length > 0)' \
+            "t1d-cz-data datapackage with resources"
+          exit "$failed"
 
   expiry:
-    if: github.event.schedule == '0 7 * * *' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '19 7 * * *' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
-      - name: Domains renew and certificates refresh in time
+      - name: Domains, TLS certificates, security.txt, and external watchdog checks
         run: |
-          set -u
+          set -euo pipefail
           failed=0
           now=$(date -u +%s)
+          tmp=$(mktemp)
+          trap 'rm -f "$tmp"' EXIT
+
+          # Reject empty, whitespace-only, or invalid strings before calling GNU date
+          # (GNU `date -u -d "" +%s` evaluates to today 00:00 UTC instead of failing).
+          parse_epoch() {
+            local raw="$1" trimmed epoch
+            trimmed=$(printf '%s' "$raw" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+            if [ -z "$trimmed" ] || [ "$trimmed" = "null" ] || [[ "$trimmed" == *$'\n'* ]]; then
+              return 1
+            fi
+            epoch=$(date -u -d "$trimmed" +%s 2>/dev/null) || return 1
+            if ! [[ "$epoch" =~ ^[1-9][0-9]*$ ]]; then
+              return 1
+            fi
+            printf '%s\n' "$epoch"
+          }
+
           check_rdap() {
-            local domain="$1" rdap_url="$2" expires days
-            expires=$(curl -sS --max-time 20 "$rdap_url" \
-              | jq -r '.events[] | select(.eventAction == "expiration") | .eventDate')
-            days=$(( ($(date -u -d "$expires" +%s) - now) / 86400 ))
+            local domain="$1" rdap_url="$2" attempt status expires="" exp_epoch="" days last_err=""
+            for attempt in 1 2 3; do
+              : > "$tmp"
+              if status=$(curl -sS -L --connect-timeout 10 --max-time 20 \
+                -A "sebbuild-uptime" -H "Accept: application/rdap+json, application/json" \
+                -o "$tmp" -w '%{http_code}' "$rdap_url"); then
+                :
+              else
+                status="000"
+              fi
+              if [ "$status" = "200" ]; then
+                expires=$(jq -r '[.events[]? | select(.eventAction == "expiration") | .eventDate][0] // empty' "$tmp" 2>/dev/null) || expires=""
+                if exp_epoch=$(parse_epoch "$expires"); then
+                  break
+                fi
+                last_err="missing or unparseable expiration eventDate (got: ${expires:-empty})"
+              else
+                last_err="HTTP $status from $rdap_url"
+              fi
+              if [ "$attempt" -lt 3 ]; then
+                sleep 3
+              fi
+            done
+            if [ -z "$exp_epoch" ]; then
+              echo "::error::$domain RDAP lookup failed after 3 attempts: $last_err"
+              failed=1
+              return 0
+            fi
+            days=$(( (exp_epoch - now) / 86400 ))
             if [ "$days" -lt 14 ]; then
               echo "::error::$domain expires in $days days ($expires). Auto-renewal has not happened; check the registrar."
               failed=1
             else
-              echo "ok $domain registration: $days days left"
+              echo "ok $domain registration: $days days left ($expires)"
             fi
           }
+
           check_cert() {
-            local host="$1" ends cert_days
-            ends=$(echo | openssl s_client -connect "$host:443" -servername "$host" 2>/dev/null \
-              | openssl x509 -noout -enddate | cut -d= -f2)
-            cert_days=$(( ($(date -u -d "$ends" +%s) - now) / 86400 ))
+            local host="$1" attempt s_client_rc endline="" ends="" cert_epoch="" cert_days last_err=""
+            for attempt in 1 2 3; do
+              : > "$tmp"
+              s_client_rc=0
+              timeout 15 openssl s_client -connect "$host:443" -servername "$host" </dev/null >"$tmp" 2>/dev/null || s_client_rc=$?
+              if [ "$s_client_rc" -eq 124 ]; then
+                last_err="timed out after 15s connecting to $host:443"
+              elif ! grep -qF -- "-----BEGIN CERTIFICATE-----" "$tmp"; then
+                last_err="no TLS certificate received from $host:443 (openssl exit $s_client_rc)"
+              else
+                endline=$(openssl x509 -in "$tmp" -noout -enddate 2>/dev/null) || endline=""
+                if [[ "$endline" == notAfter=* ]]; then
+                  ends="${endline#notAfter=}"
+                  if cert_epoch=$(parse_epoch "$ends"); then
+                    break
+                  fi
+                  last_err="could not parse certificate notAfter date (got: $ends)"
+                else
+                  last_err="openssl x509 returned unexpected enddate (got: ${endline:-empty})"
+                fi
+              fi
+              if [ "$attempt" -lt 3 ]; then
+                sleep 3
+              fi
+            done
+            if [ -z "$cert_epoch" ]; then
+              echo "::error::$host TLS certificate check failed after 3 attempts: $last_err"
+              failed=1
+              return 0
+            fi
+            cert_days=$(( (cert_epoch - now) / 86400 ))
             if [ "$cert_days" -lt 10 ]; then
-              echo "::error::$host still serves a certificate that expires in $cert_days days."
+              echo "::error::$host still serves a certificate that expires in $cert_days days ($ends)."
               failed=1
             else
-              echo "ok $host certificate: $cert_days days left"
+              echo "ok $host certificate: $cert_days days left ($ends)"
             fi
           }
+
+          check_security_txt() {
+            local url="$1" attempt status expires_line="" expires_val="" exp_epoch="" days last_err=""
+            for attempt in 1 2 3; do
+              : > "$tmp"
+              if status=$(curl -sS -L --connect-timeout 10 --max-time 20 \
+                -A "sebbuild-uptime" -o "$tmp" -w '%{http_code}' "$url"); then
+                :
+              else
+                status="000"
+              fi
+              if [ "$status" = "200" ]; then
+                expires_line=$(tr -d '\r' <"$tmp" | grep -iE '^[[:space:]]*Expires:[[:space:]]*' | head -n 1 || true)
+                expires_val=$(printf '%s' "$expires_line" | sed -E 's/^[[:space:]]*[Ee][Xx][Pp][Ii][Rr][Ee][Ss]:[[:space:]]*//')
+                if exp_epoch=$(parse_epoch "$expires_val"); then
+                  break
+                fi
+                last_err="missing or unparseable Expires header (got: ${expires_line:-empty})"
+              else
+                last_err="HTTP $status from $url"
+              fi
+              if [ "$attempt" -lt 3 ]; then
+                sleep 3
+              fi
+            done
+            if [ -z "$exp_epoch" ]; then
+              echo "::error::$url security.txt check failed after 3 attempts: $last_err"
+              failed=1
+              return 0
+            fi
+            days=$(( (exp_epoch - now) / 86400 ))
+            if [ "$days" -lt 30 ]; then
+              echo "::error::$url security.txt expires in $days days ($expires_val); renew before 30-day threshold."
+              failed=1
+            else
+              echo "ok $url security.txt: $days days left ($expires_val)"
+            fi
+          }
+
+          check_external_watchdog() {
+            local repo="$1" workflow_file="$2" max_age_hours="$3" api_url attempt status
+            local created_at="" run_status="unknown" run_conclusion="pending" run_epoch=""
+            local api_msg="" age_seconds max_age_seconds age_hours last_err=""
+            api_url="https://api.github.com/repos/${repo}/actions/workflows/${workflow_file}/runs?per_page=1"
+            for attempt in 1 2 3; do
+              : > "$tmp"
+              if status=$(curl -sS --connect-timeout 10 --max-time 20 \
+                -A "sebbuild-uptime" \
+                -H "Accept: application/vnd.github+json" \
+                -H "X-GitHub-Api-Version: 2022-11-28" \
+                -o "$tmp" -w '%{http_code}' "$api_url"); then
+                :
+              else
+                status="000"
+              fi
+              if [ "$status" = "200" ]; then
+                created_at=$(jq -r '.workflow_runs[0].created_at // empty' "$tmp" 2>/dev/null) || created_at=""
+                run_status=$(jq -r '.workflow_runs[0].status // "unknown"' "$tmp" 2>/dev/null) || run_status="unknown"
+                run_conclusion=$(jq -r '.workflow_runs[0].conclusion // "pending"' "$tmp" 2>/dev/null) || run_conclusion="pending"
+                if run_epoch=$(parse_epoch "$created_at"); then
+                  break
+                fi
+                last_err="missing or unparseable workflow_runs[0].created_at (got: ${created_at:-empty})"
+              else
+                api_msg=$(jq -r '.message // empty' "$tmp" 2>/dev/null | head -n 1 || true)
+                last_err="HTTP $status from $api_url${api_msg:+ ($api_msg)}"
+              fi
+              if [ "$attempt" -lt 3 ]; then
+                sleep 3
+              fi
+            done
+            if [ -z "$run_epoch" ]; then
+              echo "::error::$repo/$workflow_file check failed after 3 attempts: $last_err"
+              failed=1
+              return 0
+            fi
+            age_seconds=$(( now - run_epoch ))
+            max_age_seconds=$(( max_age_hours * 3600 ))
+            age_hours=$(( age_seconds / 3600 ))
+            if [ "$age_seconds" -gt "$max_age_seconds" ]; then
+              echo "::error::$repo/$workflow_file last ran ${age_hours}h ago ($created_at), exceeding ${max_age_hours}h limit; schedule may be paused."
+              failed=1
+            else
+              echo "ok $repo/$workflow_file: last ran ${age_hours}h ago ($created_at, status=$run_status, conclusion=$run_conclusion)"
+            fi
+          }
+
           check_rdap sebastianhozak.com "https://rdap.verisign.com/com/v1/domain/sebastianhozak.com"
           check_rdap sebbuild.com "https://rdap.verisign.com/com/v1/domain/sebbuild.com"
           check_rdap sjednickou.cz "https://rdap.nic.cz/domain/sjednickou.cz"
+
           check_cert www.sebastianhozak.com
           check_cert www.sebbuild.com
           check_cert sjednickou.cz
           check_cert data.sjednickou.cz
-          exit $failed
+
+          check_security_txt https://data.sjednickou.cz/.well-known/security.txt
+          check_security_txt https://sjednickou.cz/.well-known/security.txt
+
+          check_external_watchdog "SheVyY/t1d-cz-data" "watchdog.yml" 72
+          exit "$failed"
