@@ -4,9 +4,9 @@
 
 <a href="https://www.sebastianhozak.com" target="_blank" rel="noopener noreferrer"><b>sebastianhozak.com</b></a> · <a href="https://www.sebastianhozak.com/cv.pdf" target="_blank" rel="noopener noreferrer">CV (PDF)</a> · <a href="https://www.sebastianhozak.com/essays/the-market-inside-your-company" target="_blank" rel="noopener noreferrer">Essay &amp; audio</a> · <a href="https://www.sebbuild.com" target="_blank" rel="noopener noreferrer">Idea board</a> · <a href="https://linkedin.com/in/hozaksebastian" target="_blank" rel="noopener noreferrer">LinkedIn</a> · <a href="https://www.youtube.com/@sebbuild" target="_blank" rel="noopener noreferrer">YouTube</a> · <a href="https://x.com/sebbuild_" target="_blank" rel="noopener noreferrer">X</a>
 
-### AI automations and product systems built for production.
+### I build AI automations and the products around them.
 
-Founding employee #4 at Glow, co-architecting its multiplayer MCP contract and pre-save validation, and writing docs.getglow.ai. Previously built enterprise AWS and GCP foundations via TrustSoft (including Groupon), and solo-engineered Life with T1D and Czech T1D Open Data. Outside that work, I ship daily editorial automation for Netflixer.cz and record unscripted voice-and-MCP builds on YouTube.
+I work on Glow, a tool where people and AI automate everyday work together. Before that, at TrustSoft, I built cloud systems for large companies like Groupon. On my own, I made Life with T1D, a guide and games that explain type 1 diabetes, and the open data behind it: Czech health figures anyone can use. I also ship daily editorial automation for Netflixer.cz and record unscripted builds on YouTube.
 
 | 40             | 118M                | Up to 40%          | 15+                      |
 | :------------- | :------------------ | :----------------- | :----------------------- |
