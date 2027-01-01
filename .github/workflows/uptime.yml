@@ -2,7 +2,7 @@ name: Uptime
 
 # Watches both sites from this public repo (Actions minutes are free here, unlike the private
 # site repos). A failed run emails the owner. GitHub pauses schedules after 60 days without a
-# commit to this repo; the profile sync keeps it active.
+# commit, so the daily job also warns when a repo with scheduled checks has been quiet too long.
 on:
   schedule:
     - cron: "*/30 * * * *" # pages
@@ -41,22 +41,41 @@ jobs:
           check https://data.sjednickou.cz/ "t1d-cz-data"
           exit $failed
 
+      # A real question, not a ping: the answer needs both the server and the data behind it.
+      - name: The t1d-cz-data MCP server answers from its data
+        if: always()
+        run: |
+          set -u
+          body=$(curl -sS --retry 2 --retry-delay 10 --max-time 30 -A "sebbuild-uptime" \
+            -H "content-type: application/json" -H "accept: application/json, text/event-stream" \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"t1d_list_datasets","arguments":{}}}' \
+            https://mcp.data.sjednickou.cz/mcp) || body=""
+          if grep -qF "t1d-ndr-trends" <<<"$body"; then
+            echo "ok MCP server"
+          else
+            echo "::error::https://mcp.data.sjednickou.cz/mcp did not list its datasets: ${body:0:200}"
+            exit 1
+          fi
+
   expiry:
     if: github.event.schedule == '0 7 * * *' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Domains renew and certificates refresh in time
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -u
           failed=0
           now=$(date -u +%s)
+          # warn_days: a weekly reminder starts this early; the last 14 days warn every day.
           check_rdap() {
-            local domain="$1" rdap_url="$2" expires days
+            local domain="$1" rdap_url="$2" warn_days="${3:-14}" expires days
             expires=$(curl -sS --max-time 20 "$rdap_url" \
               | jq -r '.events[] | select(.eventAction == "expiration") | .eventDate')
             days=$(( ($(date -u -d "$expires" +%s) - now) / 86400 ))
-            if [ "$days" -lt 14 ]; then
+            if [ "$days" -lt 14 ] || { [ "$days" -le "$warn_days" ] && [ $((days % 7)) -eq 3 ]; }; then
               echo "::error::$domain expires in $days days ($expires). Auto-renewal has not happened; check the registrar."
               failed=1
             else
@@ -75,11 +94,25 @@ jobs:
               echo "ok $host certificate: $cert_days days left"
             fi
           }
+          check_active() {
+            local repo="$1" last days
+            last=$(gh api "repos/$repo/commits?per_page=1" --jq '.[0].commit.committer.date')
+            days=$(( (now - $(date -u -d "$last" +%s)) / 86400 ))
+            if [ "$days" -ge 50 ]; then
+              echo "::error::$repo has no commit for $days days. At 60 GitHub turns its scheduled checks off; commit something."
+              failed=1
+            else
+              echo "ok $repo: last commit $days days ago"
+            fi
+          }
           check_rdap sebastianhozak.com "https://rdap.verisign.com/com/v1/domain/sebastianhozak.com"
           check_rdap sebbuild.com "https://rdap.verisign.com/com/v1/domain/sebbuild.com"
-          check_rdap sjednickou.cz "https://rdap.nic.cz/domain/sjednickou.cz"
+          check_rdap sjednickou.cz "https://rdap.nic.cz/domain/sjednickou.cz" 45
           check_cert www.sebastianhozak.com
           check_cert www.sebbuild.com
           check_cert sjednickou.cz
           check_cert data.sjednickou.cz
+          check_cert mcp.data.sjednickou.cz
+          check_active SheVyY/SheVyY
+          check_active SheVyY/t1d-cz-data
           exit $failed
